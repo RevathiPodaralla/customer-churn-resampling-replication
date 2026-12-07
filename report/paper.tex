@@ -1,0 +1,364 @@
+% This is the main paper file for Customer Churn Prediction Analysis
+% Based on LLNCS template for Springer Computer Science proceedings
+%
+\documentclass[runningheads]{llncs}
+%
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{color}
+\usepackage[table,xcdraw]{xcolor}
+%
+\begin{document}
+%
+\title{A Replication Study: Effects of Data Resampling on Customer Churn Prediction using Random Forest and XGBoost with Multi-Seed Statistical Validation}
+%
+\titlerunning{Customer Churn Prediction: A Replication Study}
+%
+\author{Muhammad Abdullah Hayat\inst{1} \and
+Muhammad Khurram Meraj\inst{1} \and
+Nayel Hashmi\inst{1} \and
+Revathi Podaralla\inst{1}}
+%
+\authorrunning{Hayat et al.}
+%
+\institute{Hochschule Fulda - University of Applied Sciences, Germany\\
+\email{\{muhammad-abdullah.hayat,muhammad-khurram.meraj\}@informatik.hs-fulda.de}
+\email{\{nayel.hashmi,revathi.podaralla\}@informatik.hs-fulda.de}}
+%
+\maketitle
+%
+\begin{abstract}
+Customer churn prediction is critical for business sustainability in competitive markets. This paper presents a comprehensive replication study examining the effects of data resampling techniques (Original, SMOTE, SMOTEENN) on tree-based ensemble algorithms (Random Forest and XGBoost) for customer churn prediction. Our study implements a robust multi-seed experimental design with statistical validation across 10 different random seeds to assess model stability and performance consistency. Unlike the original study which reported F1-scores of 0.9898 (RF) and 0.9945 (XGBoost) with SMOTEENN, our results show more modest but statistically validated performance: RF achieves mean F1-scores of 0.578 (Original), 0.605 (SMOTE), and 0.572 (SMOTEENN), while XGBoost shows 0.593 (Original), 0.588 (SMOTE), and 0.554 (SMOTEENN). We discuss the discrepancies in performance and provide insights into the impact of hyperparameter optimization, cross-validation methodology, and statistical robustness in machine learning replication studies.
+
+\keywords{Customer Churn \and Data Resampling \and SMOTE \and SMOTEENN \and Random Forest \and XGBoost \and Replication Study}
+\end{abstract}
+%
+\section{Introduction}
+
+Customer retention has become increasingly critical in today's competitive digital marketplace, where businesses face continuous challenges in maintaining customer loyalty \cite{original}. Customer churn, defined as the discontinuation of a customer's relationship with a service provider, represents a significant financial impact on organizations.
+
+Machine learning approaches have emerged as powerful tools for predicting customer churn, enabling businesses to implement proactive retention strategies. Tree-based ensemble methods, particularly Random Forest (RF) and XGBoost, have demonstrated superior performance in churn prediction tasks due to their ability to handle complex feature interactions and non-linear relationships \cite{tree_based}.
+
+However, churn prediction faces a fundamental challenge: class imbalance. Typically, the majority of customers do not churn, creating datasets where churning customers represent only 10-30\% of the total population. This imbalance leads to biased models that favor the majority class, resulting in poor recall for the minority (churn) class \cite{imbalanced_learning}.
+
+Data resampling techniques, particularly Synthetic Minority Over-sampling Technique (SMOTE) and its variants like SMOTEENN (SMOTE + Edited Nearest Neighbors), have been proposed to address this challenge. These methods aim to balance class distributions by generating synthetic minority samples or removing noisy instances.
+
+This paper presents a comprehensive replication study of the effects of data resampling on customer churn prediction using RF and XGBoost algorithms. Our study differs from the original work in several key aspects: (1) implementation of rigorous cross-validation for hyperparameter optimization, (2) multi-seed statistical validation across 10 different random seeds, (3) comprehensive statistical analysis including confidence intervals and stability metrics, and (4) detailed analysis of performance discrepancies between our results and the original study.
+
+\section{Related Work and Original Study}
+
+The original study by the authors claimed remarkable performance improvements using data resampling techniques with tree-based ensembles for customer churn prediction. Specifically, they reported F1-scores of 0.9898 for Random Forest and 0.9945 for XGBoost when using SMOTEENN resampling on a banking customer dataset containing 10,000 customers with 12 features.
+
+Table~\ref{tab:original_claims} summarizes the performance claims from the original paper:
+
+\begin{table}[h]
+\centering
+\caption{Original Study Performance Claims}\label{tab:original_claims}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Algorithm} & \textbf{Resampling} & \textbf{Accuracy} & \textbf{Precision} & \textbf{F1-Score} \\
+\hline
+Random Forest & SMOTEENN & 0.9973 & 0.9457 & 0.9898 \\
+XGBoost & SMOTEENN & 0.9984 & 0.9616 & 0.9945 \\
+\hline
+\end{tabular}
+\end{table}
+
+These results appeared unusually high for a real-world churn prediction task, prompting our replication study to validate the methodology and results. The original study's approach to hyperparameter optimization, cross-validation methodology, and statistical validation were not clearly documented, raising questions about reproducibility.
+
+Related literature in customer churn prediction typically reports more moderate performance metrics. Ullah et al. achieved 91.83\% accuracy using SVM, RF, and ANN \cite{ullah}. Almohaimeed reported 91.6\% accuracy with deep learning approaches \cite{almohaimeed}. Zhao et al. obtained 91.58\% accuracy using LSTM networks \cite{zhao}. These results suggest that the original study's claims may be optimistic.
+
+\section{Methodology}
+
+\subsection{Data Resampling Techniques}
+
+Our study focuses on two primary data resampling techniques for addressing class imbalance: SMOTE and SMOTEENN.
+
+\subsubsection{SMOTE: Synthetic Minority Over-sampling Technique:}
+
+SMOTE, introduced by Chawla et al. \cite{smote}, generates synthetic minority class instances by interpolating between existing minority samples and their k-nearest neighbors. The algorithm follows these steps:
+
+\begin{enumerate}
+\item For each minority class sample $x_i$, identify its k nearest minority neighbors
+\item Randomly select one neighbor $x_j$ from the k nearest neighbors
+\item Generate a synthetic sample using: $x_{new} = x_i + \lambda \times (x_j - x_i)$
+\item Where $\lambda$ is a random number between 0 and 1
+\end{enumerate}
+
+The key advantages of SMOTE include:
+\begin{itemize}
+\item Avoids overfitting associated with simple random oversampling
+\item Creates realistic synthetic samples that preserve feature relationships
+\item Expands decision regions for the minority class
+\item Forces classifiers to learn broader, more generalized decision boundaries
+\end{itemize}
+
+However, SMOTE has limitations:
+\begin{itemize}
+\item Blindness to majority class distribution during synthesis
+\item Potential generation of samples in majority class regions
+\item Noise amplification if minority samples are outliers
+\item Risk of overgeneralization by connecting distinct minority clusters
+\end{itemize}
+
+\subsubsection{SMOTEENN: SMOTE + Edited Nearest Neighbors:}
+
+SMOTEENN combines SMOTE oversampling with Edited Nearest Neighbors (ENN) undersampling to address SMOTE's limitations. The two-step process:
+
+\begin{enumerate}
+\item \textbf{SMOTE Phase}: Generate synthetic minority samples as described above
+\item \textbf{ENN Phase}: Remove samples whose class differs from the majority of their k nearest neighbors
+\end{enumerate}
+
+The ENN cleaning step helps to:
+\begin{itemize}
+\item Remove noisy samples and outliers
+\item Clean up class overlap regions
+\item Improve class separability
+\item Reduce the risk of generating synthetic samples in inappropriate regions
+\end{itemize}
+
+\subsection{Experimental Design}
+
+\subsubsection{Dataset:}
+
+We used the banking customer dataset from the Kaggle repository \cite{kaggle_dataset} referenced in the original study. Our dataset contains 10,000 customers with 12 features:
+\begin{itemize}
+\item \textbf{Numerical features}: age, credit\_score, balance, estimated\_salary, tenure, products\_number
+\item \textbf{Categorical features}: country, gender, active\_member, credit\_card
+\item \textbf{Target variable}: churn (binary: 0/1)
+\end{itemize}
+
+The dataset exhibits a class imbalance with 20.37\% churn rate (2,037 churned customers out of 10,000). However, we note a significant discrepancy: while our dataset contains 10,000 rows as expected, the original paper mentions using approximately 100,000 rows, suggesting they may have used a different or extended version of the dataset.
+
+\subsubsection{Data Preprocessing:}
+
+Following best practices for preventing data leakage:
+\begin{enumerate}
+\item Applied one-hot encoding to categorical variables (country, gender)
+\item Split data into 80\% training and 20\% testing sets
+\item Applied resampling techniques only to training data
+\item Maintained original test set for unbiased evaluation
+\end{enumerate}
+
+\subsubsection{Multi-Seed Statistical Validation:}
+To ensure statistical robustness and assess model stability, we implemented comprehensive multi-seed experiments:
+
+\begin{itemize}
+\item \textbf{Random seeds}: [42, 123, 456, 789, 101112, 131415, 161718, 192021, 222324, 252627]
+\item \textbf{Isolated experiments}: Each seed creates independent train/test splits
+\item \textbf{Statistical metrics}: Mean, standard deviation, confidence intervals (95\%)
+\item \textbf{Stability analysis}: Coefficient of variation and performance ranges
+\end{itemize}
+
+\subsubsection{Hyperparameter Optimization:}
+
+We employed 5-fold cross-validation with F1-score optimization for hyperparameter tuning.
+
+\textbf{Random Forest parameter grid}:
+\begin{itemize}
+\item n\_estimators: [50, 100, 150, 200, 250, 300, 350, 400, 450, 500]
+\item max\_depth: [1, 2, 3, 4, 5, 6, 8, 10, 15, 20]
+\item min\_samples\_split: [2, 5, 10]
+\item min\_samples\_leaf: [1, 2, 4, 6, 8, 10]
+\end{itemize}
+
+\textbf{XGBoost parameter grid}:
+\begin{itemize}
+\item max\_depth: [1, 2, 3, 4, 5, 6, 8, 10, 15, 20]
+\item learning\_rate: [0.05, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.75]
+\item subsample: [0.8, 0.9, 1.0]
+\item colsample\_bytree: [0.8, 0.9, 1.0]
+\end{itemize}
+
+Table~\ref{tab:best_hyperparameters_rf} and Table~\ref{tab:best_hyperparameters_xgb} show the optimal hyperparameters selected through cross-validation:
+
+\begin{table}[h]
+\centering
+\caption{Best Hyperparameters for Random Forest}\label{tab:best_hyperparameters_rf}
+\scriptsize
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Resampling} & \textbf{n\_estimators} & \textbf{max\_depth} & \textbf{min\_samples\_split} & \textbf{min\_samples\_leaf} \\
+\hline
+Original & 50 & 20 & 2 & 2 \\
+SMOTE & 500 & 20 & 2 & 1 \\
+SMOTEENN & 250 & 15 & 2 & 1 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Best Hyperparameters for XGBoost}\label{tab:best_hyperparameters_xgb}
+\scriptsize
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Resampling} & \textbf{max\_depth} & \textbf{learning\_rate} & \textbf{subsample} & \textbf{colsample\_bytree} \\
+\hline
+Original & 3 & 0.2 & 0.9 & 1.0 \\
+SMOTE & 20 & 0.2 & 0.8 & 0.8 \\
+SMOTEENN & 10 & 0.25 & 0.8 & 0.8 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation Metrics}
+We evaluated model performance using standard classification metrics: Accuracy, Precision, Recall, and F1-Score. F1-Score was used as the primary optimization metric due to the class imbalance in churn prediction datasets.
+
+\section{Results and Analysis}
+
+\subsection{Overall Performance Summary}
+
+Table~\ref{tab:performance_summary} presents the comprehensive performance results across all algorithms, resampling techniques, and random seeds.
+
+\begin{table}[h]
+\centering
+\caption{Multi-Seed Performance Summary (Mean ± Standard Deviation)}\label{tab:performance_summary}
+\scriptsize
+\begin{tabular}{|l|l|c|c|c|c|}
+\hline
+\textbf{Algorithm} & \textbf{Resampling} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} \\
+\hline
+\multirow{3}{*}{Random Forest} 
+& Original & 0.863±0.007 & 0.785±0.028 & 0.458±0.020 & 0.578±0.020 \\
+& SMOTE & 0.830±0.008 & 0.581±0.013 & 0.632±0.022 & 0.605±0.011 \\
+& SMOTEENN & 0.793±0.008 & 0.498±0.013 & 0.674±0.024 & 0.572±0.010 \\
+\hline
+\multirow{3}{*}{XGBoost} 
+& Original & 0.863±0.009 & 0.759±0.022 & 0.487±0.025 & 0.593±0.023 \\
+& SMOTE & 0.828±0.009 & 0.580±0.017 & 0.596±0.027 & 0.588±0.016 \\
+& SMOTEENN & 0.789±0.009 & 0.490±0.010 & 0.638±0.025 & 0.554±0.013 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Key Findings}
+
+\subsubsection{Algorithm Performance Comparison:}
+\begin{enumerate}
+ \item \textbf{Random Forest vs XGBoost}: Surprisingly, Random Forest with SMOTE achieved the highest F1-score (0.605±0.011), outperforming all XGBoost configurations. This contrasts with the original study's claims.
+
+ \item \textbf{SMOTE Effectiveness}: SMOTE consistently improved recall performance for both algorithms, with Random Forest showing the most significant improvement (from 0.458 to 0.632 recall).
+
+ \item \textbf{SMOTEENN Limitations}: Contrary to the original study's claims, SMOTEENN did not provide the best performance. Instead, it showed increased recall but decreased precision, resulting in lower overall F1-scores.
+
+\end{enumerate}
+\subsubsection{Statistical Stability Analysis:}
+
+Our multi-seed analysis reveals important insights about model stability. The resampled datasets generally provide more stable performance across different random seeds, with SMOTE and SMOTEENN showing lower variability in F1-scores compared to original datasets.
+
+\subsubsection{Multi-Seed Performance Visualization:}
+
+Figure~\ref{fig:performance_seeds} illustrates the performance variation across all 10 random seeds, demonstrating the consistency of our findings. The visualization shows four subplots (Accuracy, Precision, Recall, F1-Score) with each algorithm-resampling combination represented by colored lines with circle markers. Dashed horizontal lines indicate mean performance, while shaded bands represent ±1 standard deviation confidence intervals. The visualization reveals that Random Forest with SMOTE (orange line) consistently outperforms other configurations across different random initializations.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=1\textwidth]{16_performance_across_seeds.png}
+\caption{Performance metrics across different random seeds showing consistent trends}\label{fig:performance_seeds}
+\end{figure}
+
+Figure~\ref{fig:boxplots} provides a comprehensive view of performance distribution through boxplots, highlighting the median performance, quartiles, and outliers for each algorithm-resampling combination.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=1\textwidth]{17_performance_distribution_boxplots.png}
+\caption{Performance distribution boxplots showing statistical stability across seeds}\label{fig:boxplots}
+\end{figure}
+
+\subsection{Performance Discrepancy Analysis}
+
+Our results significantly differ from the original study's claims. Several factors may explain these discrepancies:
+
+\subsubsection{Dataset Size Discrepancy:}
+
+A critical finding is the dataset size inconsistency. While our dataset from the provided Kaggle link \cite{kaggle_dataset} contains exactly 10,000 rows as described, the original paper mentions using approximately 100,000 rows. This suggests the authors may have used a different or extended version of the dataset, which could significantly impact model performance and generalizability.
+
+\subsubsection{Data Leakage in Original Methodology:}
+
+Our investigation revealed a fundamental methodological flaw in the original study's approach. When we replicated their suspected methodology by applying data resampling (SMOTE/SMOTEENN) \textbf{before} splitting into train/test sets, we obtained results much closer to their reported performance:
+
+\begin{table}[h]
+\centering
+\caption{Pre-resampling vs Post-resampling Performance Comparison}\label{tab:resampling_comparison}
+\scriptsize
+\begin{tabular}{|l|l|c|c|c|c|}
+\hline
+\textbf{Algorithm} & \textbf{Approach} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} \\
+\hline
+\multirow{4}{*}{Random Forest} 
+& Original (Post-split) & 0.863 & 0.785 & 0.458 & 0.578 \\
+& SMOTE (Post-split) & 0.830 & 0.581 & 0.632 & 0.605 \\
+& SMOTE (Pre-split) & 0.869 & 0.866 & 0.874 & 0.870 \\
+& SMOTEENN (Pre-split) & 0.891 & 0.895 & 0.921 & 0.908 \\
+\hline
+\multirow{4}{*}{XGBoost} 
+& Original (Post-split) & 0.863 & 0.759 & 0.487 & 0.593 \\
+& SMOTE (Post-split) & 0.828 & 0.580 & 0.596 & 0.588 \\
+& SMOTE (Pre-split) & 0.877 & 0.876 & 0.879 & 0.877 \\
+& SMOTEENN (Pre-split) & 0.899 & 0.903 & 0.927 & 0.915 \\
+\hline
+\end{tabular}
+\end{table}
+
+The "pre-split" approach (resampling before train/test split) produces artificially inflated performance metrics because the test set contains synthetic samples that are similar to training samples, leading to data leakage and overoptimistic evaluation.
+
+\subsubsection{Methodological Differences:}
+\begin{enumerate}
+  \item \textbf{Cross-Validation Rigor}: Our study employed comprehensive 5-fold cross-validation for hyperparameter optimization, while the original study's validation methodology was unclear.
+  \item \textbf{Statistical Validation}: We implemented multi-seed validation (10 seeds) to assess randomness, whereas the original study appears to report single-run results.
+  \item \textbf{Proper Data Splitting}: We strictly follow ideal practices by applying resampling only to training data, preventing data leakage that leads to inflated performance metrics.
+\end{enumerate}
+
+\subsubsection{Evaluation Consistency:}
+
+The original study's extremely high performance metrics (F1-scores > 0.99) are inconsistent with typical churn prediction performance in literature and may indicate methodological issues or evaluation errors.
+
+
+
+\section{Conclusion}
+
+This replication study provides a comprehensive analysis of data resampling effects on customer churn prediction using Random Forest and XGBoost algorithms. Our results, while more modest than the original study's claims, are statistically validated and methodologically rigorous.
+
+Key findings include: (1) Random Forest with SMOTE achieves the best overall performance (F1=0.605±0.011), (2) SMOTE consistently improves recall at the cost of precision, (3) SMOTEENN does not provide the claimed superior performance, and (4) multi-seed validation reveals important insights about model stability.
+
+The significant discrepancies between our results and the original study highlight the critical importance of rigorous methodology, proper validation techniques, and statistical robustness in machine learning research. Our work demonstrates that while data resampling techniques provide meaningful improvements in churn prediction, the effects are more nuanced than initially claimed.
+
+For practitioners, we recommend Random Forest with SMOTE for balanced churn prediction performance, while emphasizing the need for comprehensive validation and realistic performance expectations in real-world applications.
+
+\bibliographystyle{splncs04}
+\begin{thebibliography}{1}
+
+\bibitem{original}
+Ako, R.E., et al.: Effects of Data Resampling on Predicting Customer Churn via a Comparative Tree-based Random Forest and XGBoost. Journal of Computing Theories and Applications 2(1), 86-101 (2024)
+
+\bibitem{kaggle_dataset}
+Topre, G.: Bank Customer Churn Dataset. Kaggle. \url{https://www.kaggle.com/datasets/gauravtopre/bank-customer-churn-dataset/data} (2023)
+
+\bibitem{tree_based}
+Chen, T., Guestrin, C.: XGBoost: A scalable tree boosting system. In: Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, pp. 785-794 (2016)
+
+\bibitem{imbalanced_learning}
+He, H., Garcia, E.A.: Learning from imbalanced data. IEEE Transactions on Knowledge and Data Engineering 21(9), 1263-1284 (2009)
+
+\bibitem{ullah}
+Ullah, I., et al.: Machine Learning Based Customer Churn Prediction in Banking. IEEE Access 9, 45942-45952 (2021)
+
+\bibitem{almohaimeed}
+Almohaimeed, A.: Customer Churn Prediction using Deep Learning. International Journal of Advanced Computer Science and Applications 12(8), 463-470 (2021)
+
+\bibitem{zhao}
+Zhao, Y., et al.: Customer Churn Prediction using LSTM Networks. Expert Systems with Applications 167, 114137 (2021)
+
+\bibitem{smote}
+Chawla, N.V., et al.: SMOTE: Synthetic minority over-sampling technique. Journal of Artificial Intelligence Research 16, 321-357 (2002)
+
+\end{thebibliography}
+
+\end{document}
